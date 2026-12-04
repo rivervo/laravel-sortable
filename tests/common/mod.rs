@@ -6,6 +6,8 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 use laravel_sortable::{SortSubject, Sortable, SortableConfig};
 
+laravel::db::migrations!(fn migrations = "tests/database/migrations");
+
 fn configure() -> laravel::foundation::ApplicationBuilder {
     Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
@@ -13,7 +15,7 @@ fn configure() -> laravel::foundation::ApplicationBuilder {
         .with_providers(|providers| {
             providers.add(laravel_sortable::SortableServiceProvider);
         })
-        .with_migrations(laravel::db::migrations!("tests/database/migrations"))
+        .with_migrations(migrations())
         .refresh_database()
 }
 

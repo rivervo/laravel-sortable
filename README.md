@@ -14,7 +14,7 @@
 - [Dispatched events](#dispatched-events)
 - [Testing](#testing)
 - [Differences from PHP](#differences-from-php)
-- [Not yet ported (planned for 0.2)](#not-yet-ported-planned-for-02)
+- [Not yet ported (planned for a later release)](#not-yet-ported-planned-for-a-later-release)
 - [License](#license)
 
 ## Installation
@@ -207,7 +207,7 @@ The tests port the PHP package's `SortableTest` where it maps, on SQLite, plus t
 - `ordered('desc')` is the `ordered_desc` scope.
 - `set_new_order` takes keys and returns an error instead of throwing `InvalidArgumentException` for a non-array: Rust's types rule that case out.
 
-## Not yet ported (planned for 0.2)
+## Not yet ported (planned for a later release)
 
 - Soft deletes and global scopes (`withoutGlobalScope(SoftDeletingScope)` in `setNewOrder`, the `*_with_trashed_models` tests): Laravel Rust has no soft deletes or global scopes yet.
 - Order columns of other integer types than `i64`.
