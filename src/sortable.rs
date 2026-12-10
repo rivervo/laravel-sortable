@@ -173,23 +173,57 @@ pub trait Sortable: Model {
         Self::set_new_order(ids, start_order, Some(primary_key_column))
     }
 
-    /// Moves this model right after `model`, shifting the rows after it down: `moveAfter`.
+    /// Moves this model right after `model`: `moveAfter`. Only the rows between the two places
+    /// shift, so the order numbers stay contiguous.
     fn move_after(&mut self, model: &Self) -> impl Future<Output = laravel::Result<()>> + Send {
         let column = Self::order_column();
         let target = *column.get(model);
+        let same_model = Self::META.key.get(model) == Self::META.key.get(self);
         async move {
-            shift::<Self>(self.sort_query().filter(column.gt(target)), 1).await?;
-            save_order(self, target + 1).await
+            let old_order = *column.get(self);
+            if old_order > target {
+                let between = column.gt(target) & column.lt(old_order);
+                shift::<Self>(self.sort_query().filter(between), 1).await?;
+                save_order(self, target + 1).await
+            } else if old_order < target {
+                let between = column.gt(old_order) & column.le(target);
+                shift::<Self>(self.sort_query().filter(between), -1).await?;
+                save_order(self, target).await
+            } else if same_model {
+                Ok(())
+            } else {
+                // Both rows hold the same number: make room after `model`.
+                shift::<Self>(self.sort_query().filter(column.gt(target)), 1).await?;
+                save_order(self, target + 1).await
+            }
         }
     }
 
-    /// Moves this model to `model`'s place, shifting it and the rows after it down: `moveBefore`.
+    /// Moves this model to `model`'s place, right before it: `moveBefore`. Only the rows between
+    /// the two places shift, so the order numbers stay contiguous.
     fn move_before(&mut self, model: &Self) -> impl Future<Output = laravel::Result<()>> + Send {
         let column = Self::order_column();
+        let key = Self::META.key;
         let target = *column.get(model);
+        let same_model = key.get(model) == key.get(self);
         async move {
-            shift::<Self>(self.sort_query().filter(column.ge(target)), 1).await?;
-            save_order(self, target).await
+            let old_order = *column.get(self);
+            if old_order > target {
+                let between = column.ge(target) & column.lt(old_order);
+                shift::<Self>(self.sort_query().filter(between), 1).await?;
+                save_order(self, target).await
+            } else if old_order < target {
+                let between = column.gt(old_order) & column.lt(target);
+                shift::<Self>(self.sort_query().filter(between), -1).await?;
+                save_order(self, target - 1).await
+            } else if same_model {
+                Ok(())
+            } else {
+                // Both rows hold the same number: move `model` and the rows after it down.
+                let others = column.ge(target) & key.ne(key.get(self).clone());
+                shift::<Self>(self.sort_query().filter(others), 1).await?;
+                Ok(())
+            }
         }
     }
 
@@ -242,7 +276,7 @@ pub trait Sortable: Model {
         model.swap_order_with_model(other)
     }
 
-    /// Moves this model to the first place, shifting every other row down: `moveToStart`.
+    /// Moves this model to the first place, shifting the rows before it down: `moveToStart`.
     fn move_to_start(&mut self) -> impl Future<Output = laravel::Result<()>> + Send {
         async move {
             let column = Self::order_column();
@@ -253,8 +287,13 @@ pub trait Sortable: Model {
             if key.get(&first) == key.get(self) {
                 return Ok(());
             }
+            let old_order = *column.get(self);
             save_order(self, *column.get(&first)).await?;
-            shift::<Self>(self.sort_query().filter(key.ne(key.get(self).clone())), 1).await?;
+            // `le`, not `lt`: a row that holds the same number as this one moves after it too.
+            let others = self
+                .sort_query()
+                .filter(key.ne(key.get(self).clone()) & column.le(old_order));
+            shift::<Self>(others, 1).await?;
             Ok(())
         }
     }

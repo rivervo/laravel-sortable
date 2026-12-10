@@ -4,6 +4,8 @@ All notable changes to this package are documented here. The format follows [Kee
 
 ## Unreleased
 
+- `move_to_start`, `move_after` and `move_before` keep the order numbers contiguous: they shift only the rows between the model's old and new places, instead of leaving a gap where the model was (the PHP package's bug, [spatie/eloquent-sortable#209](https://github.com/spatie/eloquent-sortable/pull/209)).
+
 ## 0.3.0 — 2026-12-09
 
 - Requires laravel-rust 0.3 (unified database API without sqlx; migrations take `laravel::db::Transaction` instead of `AnyTransaction`). Applications on laravel-rust 0.2 stay on the previous release.
