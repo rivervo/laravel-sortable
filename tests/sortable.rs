@@ -315,7 +315,11 @@ async fn it_can_move_a_model_to_the_first_place(_app: Application) -> laravel::R
     assert_eq!(model.order_column, 1);
     for ((id, old_order), (new_id, new_order)) in old.into_iter().zip(others(position).await?) {
         assert_eq!(id, new_id);
-        assert_eq!(old_order + 1, new_order);
+        if old_order < i64::from(position) {
+            assert_eq!(old_order + 1, new_order);
+        } else {
+            assert_eq!(old_order, new_order);
+        }
     }
     Ok(())
 }
@@ -385,5 +389,97 @@ async fn it_sorts_within_the_sort_query(_app: Application) -> laravel::Result<()
     assert_eq!(a2.order_column, 3);
     assert_eq!(a3.fresh().await?.unwrap().order_column, 2);
     assert_eq!(b2.fresh().await?.unwrap().order_column, 2);
+    Ok(())
+}
+
+/// Asserts the rows' ids in order, and that their order numbers run 1, 2, 3… without gaps.
+async fn assert_order(ids: &[i32]) -> laravel::Result<()> {
+    let ordered = Dummy::query().scope(Dummy::ordered).get().await?;
+    let actual: Vec<i32> = ordered.iter().map(|dummy| dummy.id).collect();
+    let orders: Vec<i64> = ordered.iter().map(|dummy| dummy.order_column).collect();
+    let expected_orders: Vec<i64> = (1..=ordered.len() as i64).collect();
+    assert_eq!(actual, ids);
+    assert_eq!(orders, expected_orders);
+    Ok(())
+}
+
+/// The ids 1 to 20 with `moves` applied, as `(from, to)` positions counted from 1.
+fn ids_after(moves: &[(usize, usize)]) -> Vec<i32> {
+    let mut ids: Vec<i32> = (1..=20).collect();
+    for &(from, to) in moves {
+        let id = ids.remove(from - 1);
+        ids.insert(to - 1, id);
+    }
+    ids
+}
+
+#[laravel::test(app = create)]
+async fn it_leaves_no_gap_when_moving_to_the_first_place(_app: Application) -> laravel::Result<()> {
+    seed().await?;
+
+    find(3).await?.move_to_start().await?;
+
+    assert_order(&ids_after(&[(3, 1)])).await
+}
+
+#[laravel::test(app = create)]
+async fn it_leaves_no_gap_when_moving_after_a_model(_app: Application) -> laravel::Result<()> {
+    seed().await?;
+
+    find(2).await?.move_after(&find(5).await?).await?;
+    assert_order(&ids_after(&[(2, 5)])).await?;
+
+    find(2).await?.move_after(&find(1).await?).await?;
+    assert_order(&ids_after(&[])).await
+}
+
+#[laravel::test(app = create)]
+async fn it_leaves_no_gap_when_moving_before_a_model(_app: Application) -> laravel::Result<()> {
+    seed().await?;
+
+    find(2).await?.move_before(&find(5).await?).await?;
+    assert_order(&ids_after(&[(2, 4)])).await?;
+
+    find(2).await?.move_before(&find(3).await?).await?;
+    assert_order(&ids_after(&[])).await
+}
+
+#[laravel::test(app = create)]
+async fn it_keeps_the_order_when_moving_to_where_a_model_already_is(_app: Application) -> laravel::Result<()> {
+    seed().await?;
+
+    find(3).await?.move_after(&find(2).await?).await?;
+    find(3).await?.move_before(&find(4).await?).await?;
+    find(3).await?.move_after(&find(3).await?).await?;
+    find(3).await?.move_before(&find(3).await?).await?;
+
+    assert_order(&ids_after(&[])).await
+}
+
+/// Gives row `id` the order number `order`, so that two rows share it.
+async fn set_order(id: i32, order: i64) -> laravel::Result<()> {
+    Dummy::query()
+        .filter(Dummy::id.eq(id))
+        .update()
+        .order_column(order)
+        .await?;
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn it_moves_a_model_that_shares_its_order_number(_app: Application) -> laravel::Result<()> {
+    seed().await?;
+    set_order(3, 2).await?;
+
+    find(3).await?.move_after(&find(2).await?).await?;
+    assert!(find(2).await?.order_column < find(3).await?.order_column);
+
+    set_order(3, 2).await?;
+    find(3).await?.move_before(&find(2).await?).await?;
+    assert!(find(3).await?.order_column < find(2).await?.order_column);
+
+    set_order(3, 1).await?;
+    find(3).await?.move_to_start().await?;
+    assert!(find(3).await?.order_column < find(1).await?.order_column);
     Ok(())
 }

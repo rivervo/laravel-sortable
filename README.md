@@ -138,10 +138,10 @@ Post::set_new_order_using([3, 1, 2], 1, None, |query| query.filter(Post::author_
 ```rust
 post.move_order_down().await?;     // swap with the next row
 post.move_order_up().await?;       // swap with the previous row
-post.move_to_start().await?;       // first place, every other row shifts down
+post.move_to_start().await?;       // first place, the rows before it shift down
 post.move_to_end().await?;         // last place, the rows after it shift up
-post.move_after(&other).await?;
-post.move_before(&other).await?;
+post.move_after(&other).await?;    // right after `other`, the rows in between shift
+post.move_before(&other).await?;   // right before `other`, the rows in between shift
 
 post.swap_order_with_model(&mut other).await?;
 Post::swap_order(&mut post, &mut other).await?;
@@ -206,6 +206,7 @@ The tests port the PHP package's `SortableTest` where it maps, on SQLite, plus t
 - `EloquentModelSortedEvent::model` holds the model's `META.name` (such as `Post`) instead of the PHP class name; `is_for::<M>()` and `is_for_name("Post")` replace `isFor`.
 - `ordered('desc')` is the `ordered_desc` scope.
 - `set_new_order` takes keys and returns an error instead of throwing `InvalidArgumentException` for a non-array: Rust's types rule that case out.
+- `move_to_start`, `move_after` and `move_before` shift only the rows between the model's old and new places, so the order numbers stay contiguous. The PHP methods shift every row before or after the target and leave a gap where the model was ([spatie/eloquent-sortable#209](https://github.com/spatie/eloquent-sortable/pull/209)). Moving a model after or before its own place changes nothing.
 
 ## Not yet ported (planned for a later release)
 
