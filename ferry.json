@@ -1,0 +1,8 @@
+{
+  "ports": "spatie/eloquent-sortable",
+  "parity": "partial",
+  "missing": [
+    "Soft deletes and global scopes in setNewOrder",
+    "Order columns of integer types other than 64-bit"
+  ]
+}
