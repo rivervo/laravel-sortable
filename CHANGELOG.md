@@ -4,6 +4,8 @@ All notable changes to this package are documented here. The format follows [Kee
 
 ## Unreleased
 
+- Supports laravel-rust 0.4: the requirement is now `>=0.3, <1`. Applications on laravel-rust 0.3 keep working.
+
 ## 0.3.1 — 2026-12-10
 
 - `move_to_start`, `move_after` and `move_before` keep the order numbers contiguous: they shift only the rows between the model's old and new places, instead of leaving a gap where the model was (the PHP package's bug, [spatie/eloquent-sortable#209](https://github.com/spatie/eloquent-sortable/pull/209)). Thanks to [orhan17](https://github.com/rivervo/laravel-sortable/pull/1).
